@@ -1,4 +1,5 @@
 from flask import Flask
+from sqlalchemy.exc import IntegrityError
 from config import Config
 from extensions import db, login_manager, cache, mail
 from werkzeug.security import generate_password_hash
@@ -79,9 +80,12 @@ def create_app():
             )
 
             db.session.add(admin)
-            db.session.commit()
-
-            print("Default Admin Created")
+            try:
+                db.session.commit()
+                print("Default Admin Created")
+            except IntegrityError:
+                db.session.rollback()
+                print("Default Admin Already Exists")
         else:
             print("Default Admin Already Exists")
 

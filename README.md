@@ -247,6 +247,74 @@ Run the project with separate terminals for:
 
 ---
 
+## Running with Docker
+
+### Prerequisites
+
+- Docker Desktop (or Docker Engine with Docker Compose v2)
+
+### Architecture
+
+```text
+Browser -> nginx (frontend:80)
+             ├── static Vue 3 SPA (/usr/share/nginx/html)
+             └── /api/* -> gunicorn/Flask (web:8000) -> SQLite (/data/db.sqlite3)
+                                                     -> Redis (redis:6379)
+                                                           ├── Celery worker (tasks.celery_app.celery)
+                                                           └── Celery beat (scheduler)
+```
+
+### Setup & Start
+
+1. Copy `.env.example` to `.env` in the repository root and edit it with your values (`SECRET_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `MAIL_USERNAME`/`MAIL_PASSWORD` if using email):
+
+```bash
+cp .env.example .env
+```
+
+2. Build and start all services:
+
+```bash
+docker compose up --build
+```
+
+Or run in the background:
+
+```bash
+docker compose up --build -d
+```
+
+3. Open the application in your browser:
+
+```text
+http://localhost
+```
+
+(Or `http://localhost:<HTTP_PORT>` if you changed `HTTP_PORT` in `.env`.)
+
+### Stop & Reset
+
+- Stop containers (keeps database, uploads, reports, and Redis data):
+
+```bash
+docker compose down
+```
+
+- Stop containers and **reset all persisted data** (deletes named volumes):
+
+```bash
+docker compose down -v
+```
+
+### Persistent Data (Named Volumes)
+
+- `db_data` (`/data`): SQLite database (`db.sqlite3`) and Celery Beat schedule (`/data/celerybeat-schedule`)
+- `uploads_data` (`/app/uploads`): Student resume PDFs (`uploads/resumes`)
+- `reports_data` (`/app/reports`): Generated CSV reports shared between `worker` and `web`
+- `redis_data` (`/data` in `redis`): Redis persistence
+
+---
+
 ## Email Configuration
 
 Create a `.env` file inside the backend directory.

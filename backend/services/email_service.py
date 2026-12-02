@@ -1,3 +1,4 @@
+import os
 from flask_mail import Message
 from extensions import mail
 
@@ -29,7 +30,7 @@ def send_email(
         with open(attachment_path, "rb") as file:
 
             msg.attach(
-                filename=attachment_path.split("\\")[-1],
+                filename=os.path.basename(attachment_path),
                 content_type="text/csv",
                 data=file.read()
             )

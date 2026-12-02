@@ -1,5 +1,7 @@
 # Placement Portal Application
 
+[![CI](https://github.com/23f2000808/Placement-Portal-Application/actions/workflows/ci.yml/badge.svg)](https://github.com/23f2000808/Placement-Portal-Application/actions/workflows/ci.yml)
+
 A full-stack Placement Portal built using **Flask**, **Vue.js**, **SQLite**, **Redis**, and **Celery**. The portal streamlines the campus placement process by allowing students to apply for placement drives, companies to manage recruitment, and administrators to oversee the entire placement workflow.
 
 ---
@@ -244,6 +246,88 @@ Run the project with separate terminals for:
 - Vue frontend
 - Celery worker
 - Celery beat
+
+---
+
+## Running with Docker
+
+### Prerequisites
+
+- Docker Desktop (or Docker Engine with Docker Compose v2)
+
+### Architecture
+
+```text
+Browser -> nginx (frontend:80)
+             ├── static Vue 3 SPA (/usr/share/nginx/html)
+             └── /api/* -> gunicorn/Flask (web:8000) -> SQLite (/data/db.sqlite3)
+                                                     -> Redis (redis:6379)
+                                                           ├── Celery worker (tasks.celery_app.celery)
+                                                           └── Celery beat (scheduler)
+```
+
+### Setup & Start
+
+1. Copy `.env.example` to `.env` in the repository root and edit it with your values (`SECRET_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `MAIL_USERNAME`/`MAIL_PASSWORD` if using email):
+
+```bash
+cp .env.example .env
+```
+
+2. Build and start all services:
+
+```bash
+docker compose up --build
+```
+
+Or run in the background:
+
+```bash
+docker compose up --build -d
+```
+
+3. Open the application in your browser:
+
+```text
+http://localhost
+```
+
+(Or `http://localhost:<HTTP_PORT>` if you changed `HTTP_PORT` in `.env`.)
+
+### Stop & Reset
+
+- Stop containers (keeps database, uploads, reports, and Redis data):
+
+```bash
+docker compose down
+```
+
+- Stop containers and **reset all persisted data** (deletes named volumes):
+
+```bash
+docker compose down -v
+```
+
+### Persistent Data (Named Volumes)
+
+- `db_data` (`/data`): SQLite database (`db.sqlite3`) and Celery Beat schedule (`/data/celerybeat-schedule`)
+- `uploads_data` (`/app/uploads`): Student resume PDFs (`uploads/resumes`)
+- `reports_data` (`/app/reports`): Generated CSV reports shared between `worker` and `web`
+- `redis_data` (`/data` in `redis`): Redis persistence
+
+---
+
+## CI/CD
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push to `main`, every pull request, and manual `workflow_dispatch`:
+
+- **`backend-test`** (all runs): Installs `backend/requirements-dev.txt` on Python 3.12 and runs `pytest` against an isolated temporary SQLite database with `CACHE_TYPE=NullCache`.
+- **`frontend-check`** (all runs): Installs dependencies on Node 22 (with `npm@11.6.2` matching `frontend/Dockerfile`), runs `npm run lint-check` (without `--fix`), and runs `npm run build`.
+- **`docker-build`** (after `backend-test` and `frontend-check`): Builds both Docker images using Buildx + GitHub Actions cache and runs a non-blocking Trivy vulnerability report scan.
+- **`smoke-test`** (after `docker-build`): Starts the full `docker compose` stack with dummy CI environment variables, waits for `redis` and `web` healthchecks, verifies `GET http://localhost/api/health` and `GET http://localhost/`, dumps logs on failure, and always tears down the stack (`docker compose down -v`).
+- **`publish`** (only on pushes to `main`, after `smoke-test`): Logs in to `ghcr.io` using `GITHUB_TOKEN` and pushes `placement-portal-backend` and `placement-portal-frontend` tagged with `latest` and the 7-character commit SHA.
+
+Weekly dependency update checks are configured in [.github/dependabot.yml](.github/dependabot.yml) for `pip`, `npm`, `docker`, and `github-actions`.
 
 ---
 

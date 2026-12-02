@@ -105,7 +105,7 @@ export default {
 
       window.open(
 
-        `http://localhost:5000/api/admin/reports/${filename}`,
+        `/api/admin/reports/${filename}`,
 
         "_blank"
 

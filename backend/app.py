@@ -15,12 +15,16 @@ def create_app():
         exist_ok=True
     )
 
+    db_dir = os.path.dirname(app.config["DATABASE_PATH"])
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
+
 
     CORS(
-    app,
-    origins=["http://localhost:5173"],
-    supports_credentials=True
-)
+        app,
+        origins=app.config["ALLOWED_ORIGINS"],
+        supports_credentials=True
+    )
 
     # ----------------------------
     # Initialize Extensions
@@ -64,10 +68,12 @@ def create_app():
         admin = User.query.filter_by(role="admin").first()
 
         if admin is None:
+            admin_email = os.environ.get("ADMIN_EMAIL", "admin@placement.com")
+            admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
 
             admin = User(
-                email="admin@placement.com",
-                password=generate_password_hash("admin123"),
+                email=admin_email,
+                password=generate_password_hash(admin_password),
                 role="admin",
                 is_active=True
             )

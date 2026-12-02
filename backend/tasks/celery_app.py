@@ -9,11 +9,12 @@ if BASE_DIR not in sys.path:
 
 from celery import Celery
 from celery.schedules import crontab
+from config import Config
 
 celery = Celery(
     "placement_portal",
-    broker="redis://localhost:6379/0",
-    backend="redis://localhost:6379/0",
+    broker=Config.REDIS_URL,
+    backend=Config.REDIS_URL,
     include=[
         "tasks.reminder_tasks",
         "tasks.report_tasks",
